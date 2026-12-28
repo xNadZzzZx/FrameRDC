@@ -1,0 +1,39 @@
+FrameRDC alpha 0.1.0 — Linux AArch64 / Steam Frame
+
+This is a three-monitor VR geometry preview. It does NOT connect to remote
+computers or capture screens. VR controller grabbing is not implemented.
+Use a keyboard connected to the headset for layout controls.
+
+Recommended: install SteamOS Devkit Client on your PC from Steam.
+Enable Developer Mode on Steam Frame; Settings > Developer > Pair new host.
+Register the headset in Devkit Client; confirm the pairing on the headset.
+Go to Title Upload and choose:
+  Name: FrameRDC
+  Local Folder: extracted FrameRDC-alpha folder
+  Start Command: FrameRDC.arm64
+  Runtime: Steam Linux Runtime 3.0 ARM64 (Sniper)
+Click Upload, then Start. The app should also be in your headset's Non-Steam
+library. Do not select Proton.
+Valve guide: https://partner.steamgames.com/doc/steamhardware/steamframe/loadgames
+
+Desktop debugging only: from a Linux ARM64 terminal in the extracted folder:
+  chmod +x FrameRDC.arm64
+  file FrameRDC.arm64
+  ./FrameRDC.arm64 --xr-mode off
+For headset testing use Devkit; desktop launch alone may not supply the
+headset OpenXR runtime.
+
+Controls:
+  1, 2, 3 select individual screen
+  Arrow keys move selected screen horizontally/vertically
+  Page Up/Down change distance
+  Q/E rotate
+  + / - resize
+  S save layout locally
+  R reset layout (press S to save reset)
+  Close via Steam system menu or close desktop window.
+
+3 virtual displays: 3840x2160 / 7680x2160 / 3840x2160.
+These are aspect-ratio placeholders, not actual streamed pixels.
+Report launch result, whether it appears in VR or a flat window, keyboard
+controls, and any error. No system partition modifications or sudo needed.
