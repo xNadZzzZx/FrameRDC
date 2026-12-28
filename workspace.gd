@@ -1,10 +1,12 @@
 extends Node3D
 ## VR layout prototype. No remote transport or credentials are implemented yet.
-const SAVE_PATH := "user://layout.json"
+const SAVE_PATH := "user://layout_mixed_resolution.json"
+# Preset pixel dimensions are independent of VR panel width in meters.
+const MONITOR_PIXELS := [Vector2i(3840, 2160), Vector2i(7680, 2160), Vector2i(3840, 2160)]
 const DEFAULTS := [
-	{"position": [-1.46, 1.48, -2.35], "yaw": 22.0, "width": 1.5},
-	{"position": [0.0, 1.48, -2.50], "yaw": 0.0, "width": 1.5},
-	{"position": [1.46, 1.48, -2.35], "yaw": -22.0, "width": 1.5}
+	{"position": [-2.10, 1.48, -2.75], "yaw": 30.0, "width": 1.4},
+	{"position": [0.0, 1.48, -3.10], "yaw": 0.0, "width": 2.8},
+	{"position": [2.10, 1.48, -2.75], "yaw": -30.0, "width": 1.4}
 ]
 var screens: Array[Node3D] = []
 var screen_materials: Array[StandardMaterial3D] = []
@@ -43,7 +45,8 @@ func _make_screen(index: int) -> void:
 	add_child(panel)
 	screens.append(panel)
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(1.0, 9.0 / 16.0)
+	var pixels: Vector2i = MONITOR_PIXELS[index]
+	mesh.size = Vector2(1.0, float(pixels.y) / float(pixels.x))
 	var display := MeshInstance3D.new()
 	display.mesh = mesh
 	var material := StandardMaterial3D.new()
@@ -52,8 +55,9 @@ func _make_screen(index: int) -> void:
 	display.material_override = material
 	panel.add_child(display)
 	screen_materials.append(material)
-	_add_label(panel, "DISPLAY %d" % (index + 1), Vector3(0, 0.055, 0.015), 38, 0.003)
-	_add_label(panel, "Remote feed not connected", Vector3(0, -0.07, 0.015), 18, 0.003)
+	_add_label(panel, "DISPLAY %d" % (index + 1), Vector3(0, 0.055, 0.015), 24, 0.003)
+	_add_label(panel, "%d × %d" % [pixels.x, pixels.y], Vector3(0, 0.0, 0.015), 20, 0.0025)
+	_add_label(panel, "Remote feed not connected", Vector3(0, -0.06, 0.015), 15, 0.0025)
 
 func _add_label(parent: Node3D, message: String, at: Vector3, size: int, pixels: float = 0.005) -> void:
 	var label := Label3D.new()
