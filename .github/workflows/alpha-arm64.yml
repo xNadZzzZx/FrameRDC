@@ -1,0 +1,82 @@
+name: Steam Frame ARM64 alpha
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/alpha-arm64.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: steam-frame-alpha
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download official Godot 4.6.1 ARM64 editor and export templates
+        shell: bash
+        run: |
+          set -euxo pipefail
+          base=https://github.com/godotengine/godot-builds/releases/download/4.6.1-stable
+          curl -fL --retry 3 "$base/Godot_v4.6.1-stable_linux.arm64.zip" -o /tmp/editor.zip
+          unzip -q /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.6.1-stable_linux.arm64
+          curl -fL --retry 3 "$base/Godot_v4.6.1-stable_export_templates.tpz" -o /tmp/templates.tpz
+          dir="$HOME/.local/share/godot/export_templates/4.6.1.stable"
+          mkdir -p "$dir"
+          unzip -j /tmp/templates.tpz 'templates/linux_release.arm64' 'templates/version.txt' -d "$dir"
+          chmod +x "$dir/linux_release.arm64"
+      - name: Import, export, and test the actual AArch64 application
+        shell: bash
+        run: |
+          set -euxo pipefail
+          godot=/tmp/godot/Godot_v4.6.1-stable_linux.arm64
+          "$godot" --headless --xr-mode off --path . --editor --import --quit 2>&1 | tee /tmp/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/import.log; then exit 1; fi
+          mkdir -p "$RUNNER_TEMP/FrameRDC-alpha"
+          dest="$RUNNER_TEMP/FrameRDC-alpha/FrameRDC.arm64"
+          "$godot" --headless --xr-mode off --path . --export-release "Steam Frame ARM64" "$dest" 2>&1 | tee /tmp/export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/export.log; then exit 1; fi
+          test -s "$dest"
+          chmod +x "$dest"
+          file "$dest"
+          readelf -h "$dest" | grep 'AArch64'
+          "$dest" --headless --xr-mode off --quit-after 10 2>&1 | tee /tmp/native.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/native.log; then exit 1; fi
+      - name: Package portable release
+        shell: bash
+        run: |
+          set -euxo pipefail
+          dest="$RUNNER_TEMP/FrameRDC-alpha"
+          cp docs/ALPHA-INSTALL.txt "$dest/README.txt"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/godotengine/godot/4.6.1-stable/LICENSE.txt -o "$dest/GODOT-LICENSE.txt"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/godotengine/godot/4.6.1-stable/COPYRIGHT.txt -o "$dest/GODOT-COPYRIGHT.txt"
+          cd "$RUNNER_TEMP"
+          zip -q -r FrameRDC-v0.1.0-alpha.1-linux-arm64.zip FrameRDC-alpha
+          sha256sum FrameRDC-v0.1.0-alpha.1-linux-arm64.zip > FrameRDC-v0.1.0-alpha.1-linux-arm64.zip.sha256
+          unzip -t FrameRDC-v0.1.0-alpha.1-linux-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrameRDC-linux-arm64-alpha
+          path: |
+            ${{ runner.temp }}/FrameRDC-v0.1.0-alpha.1-linux-arm64.zip
+            ${{ runner.temp }}/FrameRDC-v0.1.0-alpha.1-linux-arm64.zip.sha256
+          if-no-files-found: error
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euxo pipefail
+          tag=v0.1.0-alpha.1
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release already exists; not overwriting an immutable version."
+            exit 0
+          fi
+          gh release create "$tag" \
+            "$RUNNER_TEMP/FrameRDC-v0.1.0-alpha.1-linux-arm64.zip" \
+            "$RUNNER_TEMP/FrameRDC-v0.1.0-alpha.1-linux-arm64.zip.sha256" \
+            --target "$GITHUB_SHA" --prerelease --title "FrameRDC 0.1.0 Alpha 1 (Steam Frame ARM64)" \
+            --notes "Native AArch64 Linux layout prototype. Three independently adjustable placeholder panels; keyboard controls and saved layout. No live RDP, VNC or physical screen mirroring yet. Headless ARM64 startup tested in CI; headset OpenXR and controller behavior not yet tested. Installation instructions included."
