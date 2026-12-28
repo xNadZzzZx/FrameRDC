@@ -27,7 +27,7 @@ Open `project.godot` with Godot 4.3 or later and run the main scene. The Mobile 
 | S | Save local layout |
 | R | Reset layout (S to persist) |
 
-The panels are explicitly labeled as disconnected.
+The panels are explicitly labeled as disconnected. The default preview is a mixed-resolution preset: two 3840 × 2160 (16:9) displays flanking one 7680 × 2160 (32:9) dual-UHD display. These are geometry labels only, not negotiated remote resolutions. Actual full-resolution transport, aggregate pixel limits and device performance remain to be tested. The user can change panel placement without changing remote pixel dimensions once a transport is implemented.
 
 ## Steam Frame
 Valve documents native Linux ARM64/OpenXR export with Godot. ARM64 export and on-device testing are next steps, not verified here.
