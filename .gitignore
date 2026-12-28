@@ -1,0 +1,11 @@
+.godot/
+build/
+*.zip
+*.pck
+*.x86_64
+*.arm64
+*.aarch64
+*.apk
+*.keystore
+.env
+profiles.local.json
