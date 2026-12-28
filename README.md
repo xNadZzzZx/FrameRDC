@@ -1,2 +1,39 @@
 # FrameRDC
-Native ARM64 OpenXR virtual office for multi-monitor remote desktops on SteamOS.
+
+A VR-first remote desktop workspace for ARM64 SteamOS and Steam Frame. The goal is to work on independently positioned virtual monitors connected to Windows and Linux.
+
+**Current status: early source prototype, not an installable release.** The Godot project provides three placeholder monitor panels, keyboard layout controls, local layout persistence and an OpenXR initialization path. Real RDP/VNC connections, controller input and device validation are not implemented yet.
+
+## Planned experience
+- One Windows RDP session with three distinct monitors.
+- Independently move, resize and rotate virtual monitors, with saved workspace layouts.
+- Bluetooth keyboard and mouse; controller pointing and grabbing.
+- Linux connections via XRDP or VNC.
+- Optional physical-screen mirroring mode that does not lock or replace the active host desktop.
+- LAN and existing private VPN connections. No public RDP port exposure.
+
+RDP virtual displays are distinct from capturing the physical host monitors. RDP requests a client-side display topology and may lock the Windows console. Physical mirroring requires a different, consent-based streaming backend.
+
+## Try the layout prototype on a development machine
+Open `project.godot` with Godot 4.3 or later and run the main scene. The Mobile Vulkan renderer is selected; an available OpenXR runtime can supply headset tracking. Without OpenXR this opens a desktop preview.
+
+| Key | Action |
+|---|---|
+| 1 / 2 / 3 | Select a monitor |
+| Arrow keys | Move selected monitor |
+| Page Up / Page Down | Change distance |
+| Q / E | Rotate |
+| + / - | Resize |
+| S | Save local layout |
+| R | Reset layout (S to persist) |
+
+The panels are explicitly labeled as disconnected.
+
+## Steam Frame
+Valve documents native Linux ARM64/OpenXR export with Godot. ARM64 export and on-device testing are next steps, not verified here.
+
+- [Valve Steam Frame documentation](https://partner.steamgames.com/doc/steamhardware/steamframe)
+- [FreeRDP](https://github.com/FreeRDP/FreeRDP)
+- [Architecture and test milestones](docs/architecture.md)
+
+Public source; a project license has not yet been selected. Never commit passwords, real machine addresses, logs, or personal connection profiles.
