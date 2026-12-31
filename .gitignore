@@ -9,3 +9,11 @@ build/
 *.keystore
 .env
 profiles.local.json
+
+# Private session pairing material (never publish)
+pair.json
+pairing*/
+*.pem
+*.pfx
+windows-host/bin/
+windows-host/obj/
