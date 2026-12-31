@@ -54,15 +54,15 @@ jobs:
           curl -fsSL --retry 3 https://raw.githubusercontent.com/godotengine/godot/4.6.1-stable/LICENSE.txt -o "$dest/GODOT-LICENSE.txt"
           curl -fsSL --retry 3 https://raw.githubusercontent.com/godotengine/godot/4.6.1-stable/COPYRIGHT.txt -o "$dest/GODOT-COPYRIGHT.txt"
           cd "$RUNNER_TEMP"
-          zip -q -r FrameRDC-v0.1.0-alpha.1-linux-arm64.zip FrameRDC-alpha
-          sha256sum FrameRDC-v0.1.0-alpha.1-linux-arm64.zip > FrameRDC-v0.1.0-alpha.1-linux-arm64.zip.sha256
-          unzip -t FrameRDC-v0.1.0-alpha.1-linux-arm64.zip
+          zip -q -r FrameRDC-v0.1.0-alpha.2-linux-arm64.zip FrameRDC-alpha
+          sha256sum FrameRDC-v0.1.0-alpha.2-linux-arm64.zip > FrameRDC-v0.1.0-alpha.2-linux-arm64.zip.sha256
+          unzip -t FrameRDC-v0.1.0-alpha.2-linux-arm64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: FrameRDC-linux-arm64-alpha
           path: |
-            ${{ runner.temp }}/FrameRDC-v0.1.0-alpha.1-linux-arm64.zip
-            ${{ runner.temp }}/FrameRDC-v0.1.0-alpha.1-linux-arm64.zip.sha256
+            ${{ runner.temp }}/FrameRDC-v0.1.0-alpha.2-linux-arm64.zip
+            ${{ runner.temp }}/FrameRDC-v0.1.0-alpha.2-linux-arm64.zip.sha256
           if-no-files-found: error
       - name: Publish prerelease
         env:
@@ -70,13 +70,13 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          tag=v0.1.0-alpha.1
+          tag=v0.1.0-alpha.2
           if gh release view "$tag" > /dev/null 2>&1; then
             echo "Release already exists; not overwriting an immutable version."
             exit 0
           fi
           gh release create "$tag" \
-            "$RUNNER_TEMP/FrameRDC-v0.1.0-alpha.1-linux-arm64.zip" \
-            "$RUNNER_TEMP/FrameRDC-v0.1.0-alpha.1-linux-arm64.zip.sha256" \
-            --target "$GITHUB_SHA" --prerelease --title "FrameRDC 0.1.0 Alpha 1 (Steam Frame ARM64)" \
-            --notes "Native AArch64 Linux layout prototype. Three independently adjustable placeholder panels; keyboard controls and saved layout. No live RDP, VNC or physical screen mirroring yet. Headless ARM64 startup tested in CI; headset OpenXR and controller behavior not yet tested. Installation instructions included."
+            "$RUNNER_TEMP/FrameRDC-v0.1.0-alpha.2-linux-arm64.zip" \
+            "$RUNNER_TEMP/FrameRDC-v0.1.0-alpha.2-linux-arm64.zip.sha256" \
+            --target "$GITHUB_SHA" --prerelease --title "FrameRDC 0.1.0 Alpha 2 (Steam Frame ARM64)" \
+            --notes "Native ARM64 black-screen diagnostic update: direct OpenXR composition layers, bright background, initial tracked recenter and F recenter. Three placeholder panels; no live remote desktop yet. Headless ARM64 startup tested; headset visual result requires testing."
