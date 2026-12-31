@@ -1,0 +1,37 @@
+FrameRDC Alpha 3 — experimental read-only LAN preview
+====================================================
+This build mirrors up to three physical Windows monitors, left-to-right by Windows
+display coordinates. It does NOT implement RDP, remote keyboard/mouse, audio,
+full native resolution, or a Linux host. The initial snapshots are JPEGs, up to
+1600 pixels wide for normal screens and 2560 for ultrawide screens, preserving
+aspect. The aim is to validate the end-to-end live rendering path first.
+
+Windows (host):
+  Extract the Windows x64 zip, open a terminal in FrameRDC-Host, and run:
+    .\FrameRDC.Host.exe <host_LAN_IP> <headset_LAN_IP> <new_private_pairing_folder>
+  Use the actual interface IPv4 addresses for both devices. Do not use 0.0.0.0.
+  It runs visibly in your signed-in session and captures only when the paired
+  headset requests monitor frames. Your desktop remains unlocked. Close the
+  terminal or Ctrl+C to stop; the session has a 24-hour limit.
+  If Windows Firewall blocks access, allow only TCP 47991 on the private
+  profile from the single headset IP. Never forward this port on your router.
+  Do not disable your firewall. No internet exposure is supported.
+
+Headset:
+  Extract the ARM64 zip. Copy pair.json from the host-created directory next
+  to FrameRDC.arm64 in the local upload folder. This file contains a session
+  token and a dedicated trust certificate; keep it private and do not commit
+  it, attach it to issues, or include it in any shared zip.
+  Upload using the Steam Devkit Management Tool under the name framerdc, start
+  command FrameRDC.arm64, Steam Linux Runtime 4.0 ARM64. Close any running older
+  app before starting the updated shortcut. A valid pairing shows live screens;
+  without the file the app still starts in disconnected mode.
+  On reconnect failure the preview clears the previous desktop image rather
+  than indefinitely showing a stale frame. Host restart requires a new pairing
+  file because the trust root and token are generated anew.
+  Keyboard layout controls from Alpha 2 still work; they move virtual screens,
+  not the Windows mouse. F recenters the workspace.
+  
+Privacy: pair.json is a secret for your specific session. Delete the local and
+headset copies when done. Never publish host private IPs, pairing files, logs,
+or screen captures. No certificate bypass or public relay is used.
