@@ -1,5 +1,5 @@
 extends Node3D
-## VR layout prototype. No remote transport or credentials are implemented yet.
+## VR layout and authenticated read-only physical display preview.
 const SAVE_PATH := "user://layout_mixed_resolution_alpha2.json"
 # Preset pixel dimensions are independent of VR panel width in meters.
 const MONITOR_PIXELS := [Vector2i(3840, 2160), Vector2i(7680, 2160), Vector2i(3840, 2160)]
@@ -16,6 +16,10 @@ var camera: XRCamera3D
 var workspace_root: Node3D
 var layers: Array[OpenXRCompositionLayerQuad] = []
 var layer_backgrounds: Array[ColorRect] = []
+var layer_labels: Array[Label] = []
+var layer_images: Array[TextureRect] = []
+var textures: Array[ImageTexture] = [null, null, null]
+var current_pixels: Array[Vector2i] = [Vector2i(3840, 2160), Vector2i(7680, 2160), Vector2i(3840, 2160)]
 var tracking_delay := 1.0
 var recentered := false
 
@@ -36,19 +40,24 @@ func _ready() -> void:
 	if xr and xr.is_initialized():
 		get_viewport().use_xr = true
 		xr_active = true
-		print("FrameRDC alpha2: OpenXR initialized")
+		print("FrameRDC alpha3: OpenXR initialized")
 	else:
 		camera.position = Vector3(0, 1.48, 0.9)
 		camera.fov = 85.0
 	camera.current = true
-	print("FrameRDC alpha2: XR active=", xr_active)
+	print("FrameRDC alpha3: XR active=", xr_active)
 	for index in range(DEFAULTS.size()):
 		_make_screen(index)
 	_reset_layout()
 	_load_layout()
 	_highlight()
-	_add_label(workspace_root, "FrameRDC alpha2 | Layout preview — no remote connection", Vector3(0, 2.4, -2.5), 28)
+	_add_label(workspace_root, "FrameRDC alpha3 | Read-only desktop preview", Vector3(0, 2.4, -2.5), 28)
 	_add_label(workspace_root, "1–3 Select  |  Arrows Move  |  PgUp/PgDn Depth  |  Q/E Rotate  |  +/- Resize  |  S Save  R Reset  F Recenter", Vector3(0, 0.72, -2.5), 19)
+	var mirror := preload("res://mirror_client.gd").new()
+	mirror.monitor_info.connect(_monitor_info)
+	mirror.monitor_frame.connect(_monitor_frame)
+	mirror.disconnected.connect(_mirror_disconnected)
+	add_child(mirror)
 
 func _make_screen(index: int) -> void:
 	var panel := Node3D.new()
@@ -83,6 +92,12 @@ func _make_composition_layer(index: int, pixels: Vector2i) -> void:
 	background.color = Color("#285e83")
 	viewport.add_child(background)
 	layer_backgrounds.append(background)
+	var picture := TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_SCALE
+	viewport.add_child(picture)
+	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer_images.append(picture)
 	var label := Label.new()
 	label.position = Vector2(18, 12)
 	label.size = Vector2(viewport.size) - Vector2(36, 24)
@@ -90,8 +105,10 @@ func _make_composition_layer(index: int, pixels: Vector2i) -> void:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 32)
 	label.add_theme_color_override("font_color", Color.WHITE)
-	label.text = "FrameRDC alpha 2 — COMPOSITOR\nDISPLAY %d  ·  %d × %d\nRemote feed not connected" % [index + 1, pixels.x, pixels.y]
+	label.text = "FrameRDC alpha 3 — READ ONLY\nDISPLAY %d  ·  %d × %d\nRemote feed not connected" % [index + 1, pixels.x, pixels.y]
 	viewport.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer_labels.append(label)
 	var layer := OpenXRCompositionLayerQuad.new()
 	layer.sort_order = 1
 	layer.layer_viewport = viewport
@@ -111,7 +128,7 @@ func _process(delta: float) -> void:
 				print("FrameRDC: native composition support: ", layer.is_natively_supported())
 	for i in range(layers.size()):
 		var panel := screens[i]
-		var pixels: Vector2i = MONITOR_PIXELS[i]
+		var pixels: Vector2i = current_pixels[i]
 		layers[i].position = panel.position
 		layers[i].rotation = panel.rotation
 		layers[i].quad_size = Vector2(panel.scale.x, panel.scale.x * float(pixels.y) / float(pixels.x))
@@ -147,7 +164,8 @@ func _reset_layout() -> void:
 
 func _highlight() -> void:
 	for i in range(screens.size()):
-		screen_materials[i].albedo_color = Color("#326b9e") if i == selection else Color("#285e83")
+		if textures[i] == null:
+			screen_materials[i].albedo_color = Color("#326b9e") if i == selection else Color("#285e83")
 		if i < layer_backgrounds.size():
 			layer_backgrounds[i].color = Color("#117a78") if i == selection else Color("#285e83")
 
@@ -205,3 +223,44 @@ func _load_layout() -> void:
 
 func _numeric(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value))
+
+func _monitor_info(id: int, pixels: Vector2i) -> void:
+	current_pixels[id] = pixels
+	var display := screens[id].get_child(0) as MeshInstance3D
+	var mesh := display.mesh as QuadMesh
+	mesh.size = Vector2(1.0, float(pixels.y) / float(pixels.x))
+	if id < layers.size():
+		var viewport := layers[id].layer_viewport
+		var width := mini(2560 if pixels.x > 2.5 * pixels.y else 1600, pixels.x)
+		viewport.size = Vector2i(width, maxi(1, roundi(float(width) * pixels.y / pixels.x)))
+		layer_backgrounds[id].size = Vector2(viewport.size)
+		layer_labels[id].text = "DISPLAY %d · %d × %d\nConnecting..." % [id + 1, pixels.x, pixels.y]
+
+func _monitor_frame(id: int, image: Image) -> void:
+	var texture := textures[id]
+	if texture == null or texture.get_size() != Vector2(image.get_size()):
+		texture = ImageTexture.create_from_image(image)
+		textures[id] = texture
+	else:
+		texture.update(image)
+	screen_materials[id].albedo_color = Color.WHITE
+	screen_materials[id].albedo_texture = texture
+	for child in screens[id].get_children():
+		if child is Label3D:
+			child.visible = false
+	if id < layer_images.size():
+		layer_images[id].texture = texture
+		layer_labels[id].visible = false
+
+func _mirror_disconnected(reason: String) -> void:
+	for i in range(screens.size()):
+		textures[i] = null
+		screen_materials[i].albedo_texture = null
+		for child in screens[i].get_children():
+			if child is Label3D:
+				child.visible = true
+		if i < layer_images.size():
+			layer_images[i].texture = null
+			layer_labels[i].text = "DISPLAY %d\n%s" % [i + 1, reason]
+			layer_labels[i].visible = true
+	_highlight()
