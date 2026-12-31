@@ -1,0 +1,111 @@
+name: Alpha 3 live preview build
+on:
+  push:
+    branches: [main, alpha3-live-preview]
+    paths: ['workspace.gd', 'mirror_client.gd', 'windows-host/**', '.github/workflows/alpha3-preview.yml', 'docs/ALPHA3-INSTALL.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alpha3-live-preview-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download official Godot 4.6.1 ARM64 editor and export templates
+        shell: bash
+        run: |
+          set -euxo pipefail
+          base=https://github.com/godotengine/godot-builds/releases/download/4.6.1-stable
+          curl -fL --retry 3 "$base/Godot_v4.6.1-stable_linux.arm64.zip" -o /tmp/editor.zip
+          unzip -q /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.6.1-stable_linux.arm64
+          curl -fL --retry 3 "$base/Godot_v4.6.1-stable_export_templates.tpz" -o /tmp/templates.tpz
+          dir="$HOME/.local/share/godot/export_templates/4.6.1.stable"
+          mkdir -p "$dir"
+          unzip -j /tmp/templates.tpz 'templates/linux_release.arm64' 'templates/version.txt' -d "$dir"
+          chmod +x "$dir/linux_release.arm64"
+      - name: Import, export, and test the actual AArch64 application
+        shell: bash
+        run: |
+          set -euxo pipefail
+          godot=/tmp/godot/Godot_v4.6.1-stable_linux.arm64
+          "$godot" --headless --xr-mode off --path . --editor --import --quit 2>&1 | tee /tmp/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/import.log; then exit 1; fi
+          mkdir -p "$RUNNER_TEMP/FrameRDC-alpha"
+          dest="$RUNNER_TEMP/FrameRDC-alpha/FrameRDC.arm64"
+          "$godot" --headless --xr-mode off --path . --export-release "Steam Frame ARM64" "$dest" 2>&1 | tee /tmp/export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/export.log; then exit 1; fi
+          test -s "$dest"
+          chmod +x "$dest"
+          file "$dest"
+          readelf -h "$dest" | grep 'AArch64'
+          "$dest" --headless --xr-mode off --quit-after 10 2>&1 | tee /tmp/native.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/native.log; then exit 1; fi
+      - name: Package portable release
+        shell: bash
+        run: |
+          set -euxo pipefail
+          dest="$RUNNER_TEMP/FrameRDC-alpha"
+          cp docs/ALPHA3-INSTALL.txt "$dest/README.txt"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/godotengine/godot/4.6.1-stable/LICENSE.txt -o "$dest/GODOT-LICENSE.txt"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/godotengine/godot/4.6.1-stable/COPYRIGHT.txt -o "$dest/GODOT-COPYRIGHT.txt"
+          cd "$RUNNER_TEMP"
+          zip -q -r FrameRDC-v0.1.0-alpha.3-linux-arm64.zip FrameRDC-alpha
+          sha256sum FrameRDC-v0.1.0-alpha.3-linux-arm64.zip > FrameRDC-v0.1.0-alpha.3-linux-arm64.zip.sha256
+          unzip -t FrameRDC-v0.1.0-alpha.3-linux-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrameRDC-linux-arm64-alpha
+          path: |
+            ${{ runner.temp }}/FrameRDC-v0.1.0-alpha.3-linux-arm64.zip
+            ${{ runner.temp }}/FrameRDC-v0.1.0-alpha.3-linux-arm64.zip.sha256
+          if-no-files-found: error
+  windows-host:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build Windows x64 host
+        shell: pwsh
+        run: |
+          dotnet publish windows-host/FrameRDC.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "$env:RUNNER_TEMP/FrameRDC-Host"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path "$env:RUNNER_TEMP/FrameRDC-Host/FrameRDC.Host.exe")) { throw "Missing host executable" }
+          Copy-Item docs/ALPHA3-INSTALL.txt "$env:RUNNER_TEMP/FrameRDC-Host/README.txt"
+          Compress-Archive -Path "$env:RUNNER_TEMP/FrameRDC-Host" -DestinationPath "$env:RUNNER_TEMP/FrameRDC-v0.1.0-alpha.3-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrameRDC-windows-x64-host-alpha
+          path: ${{ runner.temp }}/FrameRDC-v0.1.0-alpha.3-windows-x64.zip
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [build, windows-host]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: FrameRDC-*-alpha
+          merge-multiple: true
+      - name: Publish immutable prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euxo pipefail
+          tag=v0.1.0-alpha.3
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          sha256sum FrameRDC-v0.1.0-alpha.3-windows-x64.zip > FrameRDC-v0.1.0-alpha.3-windows-x64.zip.sha256
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "FrameRDC 0.1.0 Alpha 3 (read-only preview)" \
+            --notes "Experimental paired Windows physical monitor preview over encrypted HTTPS. Reduced-resolution read-only frames; no RDP, remote input, audio, or Linux host yet. ARM64 startup and Windows build checked; actual streaming requires device testing." \
+            FrameRDC-v0.1.0-alpha.3-*.zip FrameRDC-v0.1.0-alpha.3-*.zip.sha256
