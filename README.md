@@ -2,7 +2,7 @@
 
 A VR-first remote desktop workspace for ARM64 SteamOS and Steam Frame. The goal is to work on independently positioned virtual monitors connected to Windows and Linux.
 
-**Current status: early source prototype, not an installable release.** The Godot project provides three placeholder monitor panels, keyboard layout controls, local layout persistence and an OpenXR initialization path. Real RDP/VNC connections, controller input and device validation are not implemented yet.
+**Current status: experimental alpha.** Alpha 2's native OpenXR three-monitor display was confirmed on a Steam Frame headset. Alpha 3 adds an encrypted, read-only Windows physical-screen preview and an ARM64 client; both build in CI but live streaming has not yet been validated on the headset. See [Alpha 3 installation and pairing](docs/ALPHA3-INSTALL.txt). Real RDP/VNC connections, remote input and Linux hosting remain future milestones.
 
 ## Planned experience
 - One Windows RDP session with three distinct monitors.
@@ -27,10 +27,10 @@ Open `project.godot` with Godot 4.3 or later and run the main scene. The Mobile 
 | S | Save local layout |
 | R | Reset layout (S to persist) |
 
-The panels are explicitly labeled as disconnected. The default preview is a mixed-resolution preset: two 3840 × 2160 (16:9) displays flanking one 7680 × 2160 (32:9) dual-UHD display. These are geometry labels only, not negotiated remote resolutions. Actual full-resolution transport, aggregate pixel limits and device performance remain to be tested. The user can change panel placement without changing remote pixel dimensions once a transport is implemented.
+Without a paired Windows host, the panels are explicitly labeled as disconnected. The default preview is a mixed-resolution preset: two 3840 × 2160 (16:9) displays flanking one 7680 × 2160 (32:9) dual-UHD display. These are geometry labels only, not negotiated remote resolutions. Actual full-resolution transport, aggregate pixel limits and device performance remain to be tested. The user can change panel placement without changing remote pixel dimensions once a transport is implemented.
 
 ## Steam Frame
-Valve documents native Linux ARM64/OpenXR export with Godot. ARM64 export and on-device testing are next steps, not verified here.
+Valve documents native Linux ARM64/OpenXR export with Godot. ARM64 export and headless startup are checked in CI. Alpha 2's placeholder visuals were verified on-device; Alpha 3's live transport remains experimental.
 
 - [Valve Steam Frame documentation](https://partner.steamgames.com/doc/steamhardware/steamframe)
 - [FreeRDP](https://github.com/FreeRDP/FreeRDP)
