@@ -1,4 +1,4 @@
-FrameRDC alpha 0.1.0 — Linux AArch64 / Steam Frame
+FrameRDC alpha 0.1.0-alpha.2 — Linux AArch64 / Steam Frame
 
 This is a three-monitor VR geometry preview. It does NOT connect to remote
 computers or capture screens. VR controller grabbing is not implemented.
@@ -11,7 +11,7 @@ Go to Title Upload and choose:
   Name: FrameRDC
   Local Folder: extracted FrameRDC-alpha folder
   Start Command: FrameRDC.arm64
-  Runtime: Steam Linux Runtime 3.0 ARM64 (Sniper)
+  Runtime: Steam Linux Runtime 4.0 ARM64 (if available; otherwise 3.0 ARM64)
 Click Upload, then Start. The app should also be in your headset's Non-Steam
 library. Do not select Proton.
 Valve guide: https://partner.steamgames.com/doc/steamhardware/steamframe/loadgames
@@ -31,9 +31,13 @@ Controls:
   + / - resize
   S save layout locally
   R reset layout (press S to save reset)
+  F recenter the workspace in front of your current view
   Close via Steam system menu or close desktop window.
 
 3 virtual displays: 3840x2160 / 7680x2160 / 3840x2160.
 These are aspect-ratio placeholders, not actual streamed pixels.
+Alpha 2 tests direct OpenXR quad composition layers. If panels are visible,
+look for the COMPOSITOR label. The scene background is brighter as a separate
+diagnostic. If the screen is black, exit and retrieve headset logs.
 Report launch result, whether it appears in VR or a flat window, keyboard
 controls, and any error. No system partition modifications or sudo needed.
